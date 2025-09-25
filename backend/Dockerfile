@@ -1,23 +1,26 @@
 FROM node:20-alpine
 
-# Install curl for health checks
+# Instala curl para healthcheck
 RUN apk add --no-cache curl
 
 WORKDIR /app
 
-# Copy package files
+# Copia archivos de dependencias
 COPY package*.json ./
 
-# Install dependencies (using npm install for development)
+# Instala dependencias
 RUN npm install
 
-# Expose the port the app runs on
+# Copia el resto del código
+COPY . .
+
+# Expone el puerto
 EXPOSE 3001
 
-# Set environment variables
+# Variables de entorno
 ENV PORT=3001
 ENV NODE_ENV=development
 ENV AMQP_URL=amqp://rabbitmq
 
-# Command to run the application with nodemon for hot-reloading
+# Ejecuta el backend con ts-node
 CMD ["npm", "run", "dev"]
