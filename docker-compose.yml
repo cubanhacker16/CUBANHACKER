@@ -1,58 +1,57 @@
+version: '3.8'
+
 services:
-  infra-ti-rabbitmq:
-    container_name: infra-ti-rabbitmq
+  rabbitmq:
     image: rabbitmq:3-management
+    container_name: infra-ti-rabbitmq
     ports:
       - "5672:5672"
       - "15672:15672"
-    environment:
-      RABBITMQ_DEFAULT_USER: user
-      RABBITMQ_DEFAULT_PASS: password
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "curl", "--silent", "--fail", "http://localhost:15672/api/healthchecks/node"]
-      interval: 10s
-      timeout: 5s
+      test: ["CMD", "rabbitmq-diagnostics", "check_running"]
+      interval: 30s
+      timeout: 10s
       retries: 5
 
-  infraestructura-de-ti-backend:
-  container_name: infraestructura_de_ti_backend
-  build:
-    context: ./backend
-    dockerfile: Dockerfile
-  ports:
-    - "3001:3001"
-  depends_on:
-    infra-ti-rabbitmq:
-      condition: service_healthy
-  environment:
-    RABBITMQ_URL: amqp://user:password@infra-ti-rabbitmq:5672
-  healthcheck:
-    test: ["CMD", "curl", "--silent", "--fail", "http://localhost:3001/health"]
-    interval: 15s
-    timeout: 10s
-    retries: 10
+  backend:
+    build: ./backend
+    container_name: infra-ti-backend
+    ports:
+      - "3001:3001"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+    volumes:
+      - ./backend:/app
+    command: npm run dev
 
+  buro-credito:
+    build: ./buro-credito
+    container_name: infra-ti-buro
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+    volumes:
+      - ./buro-credito:/app
+    command: npm run dev
 
-  interfaz-de-usuario-de-infraestructura:
-    container_name: interfaz_de_usuario_de_infraestructura
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
+  frontend:
+    build: ./frontend
+    container_name: infra-ti-frontend
     ports:
       - "3000:3000"
     depends_on:
-      infraestructura-de-ti-backend:
-        condition: service_healthy
-    environment:
-      BACKEND_URL: http://infraestructura-de-ti-backend:3001
+      backend:
+        condition: service_started
+    volumes:
+      - ./frontend:/app
+    command: npm run dev
 
-  buro-de-credito:
-    container_name: buro_de_credito
-    build:
-      context: ./buro-credito
-      dockerfile: Dockerfile
-    depends_on:
-      infra-ti-rabbitmq:
-        condition: service_healthy
-    environment:
-      RABBITMQ_URL: amqp://user:password@infra-ti-rabbitmq:5672
+volumes:
+  rabbitmq_data:
